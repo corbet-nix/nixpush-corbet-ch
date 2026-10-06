@@ -19,11 +19,26 @@
 #
 # PLUS `modules-evaluate`: the composed-host check (examples/host/configuration.nix), the
 # same "every real, implemented option, once" shape nixwatch's own checks/default.nix uses.
-{ pkgs, lib, nixpkgs, system, nixpushCoreModule, nixpushNtfyModule, nixpushDefaultModule }:
+{
+  pkgs,
+  lib,
+  nixpkgs,
+  system,
+  nixpushCoreModule,
+  nixpushNtfyModule,
+  nixpushDefaultModule,
+}:
 
 let
   assertionResults = import ./assertions.nix {
-    inherit pkgs lib nixpkgs system nixpushCoreModule nixpushNtfyModule;
+    inherit
+      pkgs
+      lib
+      nixpkgs
+      system
+      nixpushCoreModule
+      nixpushNtfyModule
+      ;
   };
 
   results = assertionResults;
@@ -32,21 +47,18 @@ let
   report = lib.concatMapStringsSep "\n" (r: "  - ${r.name}: ${r.detail}") failed;
 
   eval-tests =
-    if failed != [ ]
-    then
+    if failed != [ ] then
       throw ''
         nixpush eval-tests FAILED (${toString (builtins.length failed)}/${toString (builtins.length results)}):
         ${report}
       ''
     else
-    # Depending on `passedCount` forces `results`, so the tests genuinely run under
-    # `nix flake check` rather than merely being defined.
-      pkgs.runCommand "nixpush-eval-tests"
-        { passedCount = toString (builtins.length results); }
-        ''
-          echo "all $passedCount nixpush eval tests passed"
-          touch $out
-        '';
+      # Depending on `passedCount` forces `results`, so the tests genuinely run under
+      # `nix flake check` rather than merely being defined.
+      pkgs.runCommand "nixpush-eval-tests" { passedCount = toString (builtins.length results); } ''
+        echo "all $passedCount nixpush eval tests passed"
+        touch $out
+      '';
 
   composedHost = lib.nixosSystem {
     inherit system;
@@ -56,9 +68,9 @@ let
     ];
   };
 
-  modules-evaluate =
-    pkgs.writeText "nixpush-host-drvpath"
-      (builtins.unsafeDiscardStringContext composedHost.config.system.build.toplevel.drvPath);
+  modules-evaluate = pkgs.writeText "nixpush-host-drvpath" (
+    builtins.unsafeDiscardStringContext composedHost.config.system.build.toplevel.drvPath
+  );
 in
 {
   inherit eval-tests modules-evaluate;

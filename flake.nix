@@ -4,10 +4,14 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
       lib = nixpkgs.lib;
-      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      supportedSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       forAllSystems = lib.genAttrs supportedSystems;
       pkgsFor = system: import nixpkgs { inherit system; };
     in
@@ -26,31 +30,40 @@
       # core + first-party ntfy provider, bundled -- what the README's
       # Quickstart and most single-provider consumers actually want.
       nixosModules.default = {
-        imports = [ self.nixosModules.core self.nixosModules.ntfy-provider ];
+        imports = [
+          self.nixosModules.core
+          self.nixosModules.ntfy-provider
+        ];
       };
 
-      packages = forAllSystems (system:
-        let pkgs = pkgsFor system; in
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
         {
           nixpush = pkgs.callPackage ./pkgs/nixpush.nix { };
           nixpush-provider-ntfy = pkgs.callPackage ./pkgs/nixpush-provider-ntfy.nix { };
           default = self.packages.${system}.nixpush;
-        });
+        }
+      );
 
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         import ./checks {
           pkgs = pkgsFor system;
           inherit lib nixpkgs system;
           nixpushCoreModule = self.nixosModules.core;
           nixpushNtfyModule = self.nixosModules.ntfy-provider;
           nixpushDefaultModule = self.nixosModules.default;
-        });
+        }
+      );
 
       # Nix-level `mkSendCommand` helper -- also reachable as
       # `config.nixpush.lib.mkSendCommand` once
       # `nixosModules.core` is imported, without this extra plumb-through.
       lib = import ./lib/default.nix { inherit lib; };
 
-      formatter = forAllSystems (system: (pkgsFor system).nixpkgs-fmt);
+      formatter = forAllSystems (system: (pkgsFor system).nixfmt-rfc-style);
     };
 }

@@ -22,7 +22,12 @@
 # at eval time). See the `providerDefaults` option's own comment in
 # modules/default.nix for the full "why" if you're tempted to reintroduce
 # that shape for a new provider.
-{ lib, config, pkgs, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixpush;
@@ -76,9 +81,10 @@ in
     nixpush.providers.ntfy = ntfyCfg.package;
 
     nixpush.providerDefaults.ntfy = {
-      settings =
-        { serverUrl = ntfyCfg.serverUrl; }
-        // lib.optionalAttrs (ntfyCfg.topic != null) { topic = ntfyCfg.topic; };
+      settings = {
+        serverUrl = ntfyCfg.serverUrl;
+      }
+      // lib.optionalAttrs (ntfyCfg.topic != null) { topic = ntfyCfg.topic; };
       secretFile = ntfyCfg.tokenFile;
     };
   };

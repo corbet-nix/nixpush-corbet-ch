@@ -19,7 +19,11 @@
 # provider-exec, exit-code classification, and `--json` emission `cmd_send` always did
 # inline; see its own comment below for exactly where that "unchanged when off" contract is
 # upheld. checks/behavior.nix proves this at runtime, not just by inspection.
-{ lib, writeShellApplication, jq }:
+{
+  lib,
+  writeShellApplication,
+  jq,
+}:
 
 writeShellApplication {
   name = "nixpush";

@@ -22,26 +22,24 @@
   # Every argument is shell-escaped via `lib.escapeShellArg`; nothing
   # here interpolates untrusted values unescaped.
   mkSendCommand =
-    { channel
-    , binary ? "nixpush"
-    , title ? null
-    , priority ? null
-    , tags ? [ ]
-    , click ? null
-    , attach ? null
-    , actions ? [ ] # [ { label = "..."; url = "..."; } ... ]
-    , delay ? null
-    , timeout ? null
-    , json ? false
+    {
+      channel,
+      binary ? "nixpush",
+      title ? null,
+      priority ? null,
+      tags ? [ ],
+      click ? null,
+      attach ? null,
+      actions ? [ ], # [ { label = "..."; url = "..."; } ... ]
+      delay ? null,
+      timeout ? null,
+      json ? false,
     }:
     let
       esc = lib.escapeShellArg;
-      flag = name: value:
-        lib.optionalString (value != null) "${name} ${esc (toString value)} ";
+      flag = name: value: lib.optionalString (value != null) "${name} ${esc (toString value)} ";
       tagFlags = lib.concatMapStrings (t: "--tag ${esc t} ") tags;
-      actionFlags = lib.concatMapStrings
-        (a: "--action ${esc "${a.label}=${a.url}"} ")
-        actions;
+      actionFlags = lib.concatMapStrings (a: "--action ${esc "${a.label}=${a.url}"} ") actions;
     in
     "${esc binary} send --channel ${esc channel} "
     + flag "--title" title

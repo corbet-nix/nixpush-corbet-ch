@@ -52,7 +52,12 @@
 # comment at its definition. This is the same "assert late, never dumbly
 # index a maybe-missing key" discipline nixram's modules/default.nix
 # documents under its own "EVAL SAFETY" comment.
-{ lib, config, pkgs, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixpush;
@@ -68,7 +73,8 @@ let
   # where to look, but the file itself is read fresh, at `send` time, by
   # the CLI (see pkgs/nixpush.nix) -- never by Nix, and never copied into
   # the store.
-  renderChannel = name: channel:
+  renderChannel =
+    name: channel:
     let
       # `or null` -- not `cfg.providers.${channel.provider}` -- so a
       # channel naming an unregistered provider fails with the friendly
@@ -79,9 +85,7 @@ let
     {
       provider = channel.provider;
       providerExe =
-        if providerPkg != null
-        then "${providerPkg}/bin/nixpush-provider-${channel.provider}"
-        else null;
+        if providerPkg != null then "${providerPkg}/bin/nixpush-provider-${channel.provider}" else null;
       settings = channel.settings;
       secretFile = channel.secretFile;
       defaultPriority = channel.defaultPriority;
@@ -175,18 +179,20 @@ in
     # channels[name] depends on providerDefaults depends on
     # nixpush.<provider>.* -- never back on channels.
     providerDefaults = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          settings = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = { };
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            settings = lib.mkOption {
+              type = lib.types.attrsOf lib.types.str;
+              default = { };
+            };
+            secretFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+            };
           };
-          secretFile = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
-            default = null;
-          };
-        };
-      });
+        }
+      );
       default = { };
       internal = true;
       description = ''
@@ -199,119 +205,129 @@ in
     channels = lib.mkOption {
       default = { };
       description = "Named delivery targets, each bound to exactly one provider.";
-      type = lib.types.attrsOf (lib.types.submodule ({ config, ... }: {
-        options = {
-          provider = lib.mkOption {
-            type = lib.types.str;
-            description = "Key into `nixpush.providers` (asserted to exist).";
-          };
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { config, ... }: {
+            options = {
+              provider = lib.mkOption {
+                type = lib.types.str;
+                description = "Key into `nixpush.providers` (asserted to exist).";
+              };
 
-          settings = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = { };
-            description = ''
-              Provider-specific, non-secret settings. Shape is opaque to
-              core -- each provider documents its own keys. Rendered
-              verbatim into /etc/nixpush/channels.json.
-            '';
-          };
+              settings = lib.mkOption {
+                type = lib.types.attrsOf lib.types.str;
+                default = { };
+                description = ''
+                  Provider-specific, non-secret settings. Shape is opaque to
+                  core -- each provider documents its own keys. Rendered
+                  verbatim into /etc/nixpush/channels.json.
+                '';
+              };
 
-          secretFile = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
-            default = null;
-            description = ''
-              Path to a runtime-readable file of shell `KEY=VALUE` lines
-              (e.g. rendered by sops-nix / agenix) sourced into the
-              provider's environment for this channel's `send` only.
-              Read fresh per invocation; never written into the Nix
-              store, never rendered into channels.json.
-            '';
-          };
+              secretFile = lib.mkOption {
+                type = lib.types.nullOr lib.types.path;
+                default = null;
+                description = ''
+                  Path to a runtime-readable file of shell `KEY=VALUE` lines
+                  (e.g. rendered by sops-nix / agenix) sourced into the
+                  provider's environment for this channel's `send` only.
+                  Read fresh per invocation; never written into the Nix
+                  store, never rendered into channels.json.
+                '';
+              };
 
-          defaultPriority = lib.mkOption {
-            type = lib.types.enum [ "min" "low" "default" "high" "urgent" ];
-            default = "default";
-            description = "Priority applied when `nixpush send` is called without `--priority`.";
-          };
+              defaultPriority = lib.mkOption {
+                type = lib.types.enum [
+                  "min"
+                  "low"
+                  "default"
+                  "high"
+                  "urgent"
+                ];
+                default = "default";
+                description = "Priority applied when `nixpush send` is called without `--priority`.";
+              };
 
-          defaultTags = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-            description = "Tags applied when `nixpush send` is called without any `--tag`.";
-          };
+              defaultTags = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                description = "Tags applied when `nixpush send` is called without any `--tag`.";
+              };
 
-          durable = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = ''
-              Opt in to a crash-safe, on-disk spool for this channel. `nixpush send` on a
-              durable channel does not attempt delivery inline at all -- it atomically
-              enqueues the notification into `nixpush.spoolDir` and returns immediately
-              (`queued`, exit `0`), and a separate `nixpush flush` invocation (wired to a
-              systemd timer by this module whenever ANY channel sets this -- see
-              `flushInterval`) drains the spool oldest-enqueued-first, attempting real
-              delivery for each entry in turn. An outage on this channel's destination
-              therefore DELAYS delivery -- the entry stays spooled and is retried on the next
-              flush -- but never silently drops it, surviving both this CLI's own process
-              exiting and a full host restart, since the spool is nothing but ordinary files
-              under `nixpush.spoolDir`.
+              durable = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = ''
+                  Opt in to a crash-safe, on-disk spool for this channel. `nixpush send` on a
+                  durable channel does not attempt delivery inline at all -- it atomically
+                  enqueues the notification into `nixpush.spoolDir` and returns immediately
+                  (`queued`, exit `0`), and a separate `nixpush flush` invocation (wired to a
+                  systemd timer by this module whenever ANY channel sets this -- see
+                  `flushInterval`) drains the spool oldest-enqueued-first, attempting real
+                  delivery for each entry in turn. An outage on this channel's destination
+                  therefore DELAYS delivery -- the entry stays spooled and is retried on the next
+                  flush -- but never silently drops it, surviving both this CLI's own process
+                  exiting and a full host restart, since the spool is nothing but ordinary files
+                  under `nixpush.spoolDir`.
 
-              A message that comes back permanently rejected (exit `3`) during a flush is
-              moved to `<spoolDir>/<channel>/poison/` instead of being retried forever -- see
-              `nixpush flush`'s own reference in README.md -- so one bad message can never
-              wedge every message enqueued behind it.
+                  A message that comes back permanently rejected (exit `3`) during a flush is
+                  moved to `<spoolDir>/<channel>/poison/` instead of being retried forever -- see
+                  `nixpush flush`'s own reference in README.md -- so one bad message can never
+                  wedge every message enqueued behind it.
 
-              Default `false`: `nixpush send` on a non-durable channel is BYTE-FOR-BYTE the
-              same synchronous, one-attempt, 0/3/other codepath nixpush has always had.
-              Turning this on is a real behavior change for THIS channel's callers -- a
-              `queued` success no longer means delivered -- so it is opt-in per channel,
-              deliberately, never global.
-            '';
-          };
+                  Default `false`: `nixpush send` on a non-durable channel is BYTE-FOR-BYTE the
+                  same synchronous, one-attempt, 0/3/other codepath nixpush has always had.
+                  Turning this on is a real behavior change for THIS channel's callers -- a
+                  `queued` success no longer means delivered -- so it is opt-in per channel,
+                  deliberately, never global.
+                '';
+              };
 
-          fallback = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = ''
-              Name of another `nixpush.channels.<name>` to degrade to when THIS channel's
-              delivery hits one of exactly two conditions: (a) its `secretFile` is set but
-              not readable at send time ("failed to unseal" -- e.g. sops-nix/agenix did not
-              render it, so the provider is never even invoked with missing credentials), or
-              (b) its provider exits `3` (permanently rejected -- a real, provider-classified
-              hard error, genuinely attempted first, not a network blip). A THIRD kind of
-              failure -- anything transient, exit code neither `0` nor `3` -- never triggers
-              this: retrying the SAME channel (via the caller's own retry policy, or a later
-              `nixpush flush` tick if this channel is `durable`) is the correct response to a
-              blip, not switching destinations.
+              fallback = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  Name of another `nixpush.channels.<name>` to degrade to when THIS channel's
+                  delivery hits one of exactly two conditions: (a) its `secretFile` is set but
+                  not readable at send time ("failed to unseal" -- e.g. sops-nix/agenix did not
+                  render it, so the provider is never even invoked with missing credentials), or
+                  (b) its provider exits `3` (permanently rejected -- a real, provider-classified
+                  hard error, genuinely attempted first, not a network blip). A THIRD kind of
+                  failure -- anything transient, exit code neither `0` nor `3` -- never triggers
+                  this: retrying the SAME channel (via the caller's own retry policy, or a later
+                  `nixpush flush` tick if this channel is `durable`) is the correct response to a
+                  blip, not switching destinations.
 
-              Followed exactly ONE hop: the fallback channel's OWN `fallback` (if it sets
-              one) is never chased, so a page -> noise -> ??? chain can never form, and
-              there is nothing to prove acyclic beyond simple self-reference (asserted
-              below).
+                  Followed exactly ONE hop: the fallback channel's OWN `fallback` (if it sets
+                  one) is never chased, so a page -> noise -> ??? chain can never form, and
+                  there is nothing to prove acyclic beyond simple self-reference (asserted
+                  below).
 
-              `null` (default): unchanged from nixpush's original behavior -- a channel with
-              an unreadable secretFile or a hard-rejecting provider fails exactly as before
-              (exit `2` for the former, exit `3` for the latter); nothing degrades anywhere.
-            '';
-          };
-        };
+                  `null` (default): unchanged from nixpush's original behavior -- a channel with
+                  an unreadable secretFile or a hard-rejecting provider fails exactly as before
+                  (exit `2` for the former, exit `3` for the latter); nothing degrades anywhere.
+                '';
+              };
+            };
 
-        # Inherits this channel's provider's registered defaults (see
-        # `providerDefaults` above) unless the channel sets its own --
-        # `config.provider` here is THIS submodule instance's own,
-        # already-resolved `provider` field (a sibling option, safe to
-        # depend on); `cfg` is the OUTER `nixpush` config,
-        # captured via closure from the top of this file -- a different,
-        # non-circular option (`providerDefaults`), not `channels` itself.
-        config =
-          let
-            pd = cfg.providerDefaults.${config.provider} or null;
-          in
-          lib.mkIf (pd != null) {
-            settings = lib.mapAttrs (_key: lib.mkDefault) pd.settings;
-            secretFile = lib.mkIf (pd.secretFile != null) (lib.mkDefault pd.secretFile);
-          };
-      }));
+            # Inherits this channel's provider's registered defaults (see
+            # `providerDefaults` above) unless the channel sets its own --
+            # `config.provider` here is THIS submodule instance's own,
+            # already-resolved `provider` field (a sibling option, safe to
+            # depend on); `cfg` is the OUTER `nixpush` config,
+            # captured via closure from the top of this file -- a different,
+            # non-circular option (`providerDefaults`), not `channels` itself.
+            config =
+              let
+                pd = cfg.providerDefaults.${config.provider} or null;
+              in
+              lib.mkIf (pd != null) {
+                settings = lib.mapAttrs (_key: lib.mkDefault) pd.settings;
+                secretFile = lib.mkIf (pd.secretFile != null) (lib.mkDefault pd.secretFile);
+              };
+          }
+        )
+      );
     };
 
     # Nix-level helper surface -- see lib/default.nix. Exposed here (not
@@ -331,43 +347,36 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions =
-      (lib.mapAttrsToList
-        (name: channel: {
-          assertion = lib.hasAttr channel.provider cfg.providers;
-          message = ''
-            nixpush.channels.${name}.provider is set to
-            "${channel.provider}", but no such key exists in
-            nixpush.providers. Registered providers: ${
-              if cfg.providers == { }
-              then "(none -- did you forget nixpush.ntfy.enable, or to add a community provider to nixpush.providers?)"
-              else lib.concatStringsSep ", " (lib.attrNames cfg.providers)
-            }
-          '';
-        })
-        cfg.channels)
-      ++ (lib.mapAttrsToList
-        (name: channel: {
-          assertion = channel.fallback == null || channel.fallback != name;
-          message = ''
-            nixpush.channels.${name}.fallback references itself -- a channel cannot degrade
-            to its own destination.
-          '';
-        })
-        cfg.channels)
-      ++ (lib.mapAttrsToList
-        (name: channel: {
-          assertion = channel.fallback == null || lib.hasAttr channel.fallback cfg.channels;
-          message = ''
-            nixpush.channels.${name}.fallback is set to
-            "${toString channel.fallback}", but no such key exists in nixpush.channels.
-            Declared channels: ${
-              if cfg.channels == { }
-              then "(none)"
-              else lib.concatStringsSep ", " (lib.attrNames cfg.channels)
-            }.
-          '';
-        })
-        cfg.channels)
+      (lib.mapAttrsToList (name: channel: {
+        assertion = lib.hasAttr channel.provider cfg.providers;
+        message = ''
+          nixpush.channels.${name}.provider is set to
+          "${channel.provider}", but no such key exists in
+          nixpush.providers. Registered providers: ${
+            if cfg.providers == { } then
+              "(none -- did you forget nixpush.ntfy.enable, or to add a community provider to nixpush.providers?)"
+            else
+              lib.concatStringsSep ", " (lib.attrNames cfg.providers)
+          }
+        '';
+      }) cfg.channels)
+      ++ (lib.mapAttrsToList (name: channel: {
+        assertion = channel.fallback == null || channel.fallback != name;
+        message = ''
+          nixpush.channels.${name}.fallback references itself -- a channel cannot degrade
+          to its own destination.
+        '';
+      }) cfg.channels)
+      ++ (lib.mapAttrsToList (name: channel: {
+        assertion = channel.fallback == null || lib.hasAttr channel.fallback cfg.channels;
+        message = ''
+          nixpush.channels.${name}.fallback is set to
+          "${toString channel.fallback}", but no such key exists in nixpush.channels.
+          Declared channels: ${
+            if cfg.channels == { } then "(none)" else lib.concatStringsSep ", " (lib.attrNames cfg.channels)
+          }.
+        '';
+      }) cfg.channels)
       ++ [
         {
           assertion = cfg.defaultChannel == null || lib.hasAttr cfg.defaultChannel cfg.channels;

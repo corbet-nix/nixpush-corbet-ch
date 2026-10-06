@@ -30,7 +30,11 @@
 # eval-config -- the same "build and run the real artifact standalone" shape nixwatch's own
 # checks/behavior.nix uses for its generated scripts, for the identical reason: a full NixOS
 # toplevel eval buys nothing extra here, `nixpush` is already a plain, standalone package.
-{ pkgs, lib, system }:
+{
+  pkgs,
+  lib,
+  system,
+}:
 
 let
   nixpushPkg = pkgs.callPackage ../pkgs/nixpush.nix { };
@@ -40,7 +44,8 @@ let
   # envelope's `.message` to $FAKE_LOG first, unconditionally, so this proof can assert BOTH
   # "was this provider invoked at all" (did $FAKE_LOG grow) and "in what order, with what
   # content" (grep the accumulated lines), never just the final exit code.
-  mkFakeProvider = { name, exitSnippet }:
+  mkFakeProvider =
+    { name, exitSnippet }:
     pkgs.writeShellScriptBin name ''
       #!${pkgs.bash}/bin/bash
       set -euo pipefail
@@ -50,9 +55,18 @@ let
       ${exitSnippet}
     '';
 
-  fakeOk = mkFakeProvider { name = "fake-ok"; exitSnippet = "exit 0"; };
-  fakeReject = mkFakeProvider { name = "fake-reject"; exitSnippet = "exit 3"; };
-  fakeTransient = mkFakeProvider { name = "fake-transient"; exitSnippet = "exit 1"; };
+  fakeOk = mkFakeProvider {
+    name = "fake-ok";
+    exitSnippet = "exit 0";
+  };
+  fakeReject = mkFakeProvider {
+    name = "fake-reject";
+    exitSnippet = "exit 3";
+  };
+  fakeTransient = mkFakeProvider {
+    name = "fake-transient";
+    exitSnippet = "exit 1";
+  };
 
   # Rejects (3) only a message containing the substring POISON, succeeds (0) otherwise --
   # proves ONE bad message in an otherwise-healthy queue gets poisoned, not the whole channel.
@@ -81,68 +95,104 @@ let
   };
 
   mkChannel =
-    { providerExe
-    , secretFile ? null
-    , durable ? false
-    , fallback ? null
-    }: {
+    {
+      providerExe,
+      secretFile ? null,
+      durable ? false,
+      fallback ? null,
+    }:
+    {
       provider = "fake";
-      inherit providerExe secretFile durable fallback;
+      inherit
+        providerExe
+        secretFile
+        durable
+        fallback
+        ;
       settings = { };
       defaultPriority = "default";
       defaultTags = [ ];
     };
 
-  channelsJson = pkgs.writeText "nixpush-behavior-channels.json" (builtins.toJSON {
-    defaultChannel = null;
-    # Deliberately a path that could never be created inside the sandbox -- every scenario
-    # below overrides it via $NIXPUSH_SPOOL_DIR instead, proving that override path works
-    # too (the same one a real host never needs, but this proof does).
-    spoolDir = "/nixpush-behavior-proof-should-never-touch-this";
-    channels = {
-      # ── off path: neither durable nor fallback set -- must be byte-for-byte unchanged ────
-      plain = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
-      plain-reject = mkChannel { providerExe = "${fakeReject}/bin/fake-reject"; };
-      plain-transient = mkChannel { providerExe = "${fakeTransient}/bin/fake-transient"; };
+  channelsJson = pkgs.writeText "nixpush-behavior-channels.json" (
+    builtins.toJSON {
+      defaultChannel = null;
+      # Deliberately a path that could never be created inside the sandbox -- every scenario
+      # below overrides it via $NIXPUSH_SPOOL_DIR instead, proving that override path works
+      # too (the same one a real host never needs, but this proof does).
+      spoolDir = "/nixpush-behavior-proof-should-never-touch-this";
+      channels = {
+        # ── off path: neither durable nor fallback set -- must be byte-for-byte unchanged ────
+        plain = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
+        plain-reject = mkChannel { providerExe = "${fakeReject}/bin/fake-reject"; };
+        plain-transient = mkChannel { providerExe = "${fakeTransient}/bin/fake-transient"; };
 
-      # ── durable spool ──────────────────────────────────────────────────────────────────
-      queue-basic = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; durable = true; };
-      queue-order = mkChannel { providerExe = "${fakeRecovers}/bin/fake-recovers"; durable = true; };
-      queue-poison = mkChannel { providerExe = "${fakePoisonAware}/bin/fake-poison-aware"; durable = true; };
+        # ── durable spool ──────────────────────────────────────────────────────────────────
+        queue-basic = mkChannel {
+          providerExe = "${fakeOk}/bin/fake-ok";
+          durable = true;
+        };
+        queue-order = mkChannel {
+          providerExe = "${fakeRecovers}/bin/fake-recovers";
+          durable = true;
+        };
+        queue-poison = mkChannel {
+          providerExe = "${fakePoisonAware}/bin/fake-poison-aware";
+          durable = true;
+        };
 
-      # ── fallback: unseal failure (secretFile configured but unreadable) ────────────────
-      page-unseal = mkChannel {
-        providerExe = "${fakeOk}/bin/fake-ok"; # must NEVER actually be invoked
-        secretFile = "/nonexistent/nixpush-behavior-proof-secret-1.env";
-        fallback = "noise-unseal";
+        # ── fallback: unseal failure (secretFile configured but unreadable) ────────────────
+        page-unseal = mkChannel {
+          providerExe = "${fakeOk}/bin/fake-ok"; # must NEVER actually be invoked
+          secretFile = "/nonexistent/nixpush-behavior-proof-secret-1.env";
+          fallback = "noise-unseal";
+        };
+        noise-unseal = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
+
+        # ── fallback: hard rejection (provider genuinely runs, exits 3) ────────────────────
+        page-hard-reject = mkChannel {
+          providerExe = "${fakeReject}/bin/fake-reject";
+          fallback = "noise-hard-reject";
+        };
+        noise-hard-reject = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
+
+        # ── fallback must NEVER fire on a merely transient failure ─────────────────────────
+        page-transient-nofallback = mkChannel {
+          providerExe = "${fakeTransient}/bin/fake-transient";
+          fallback = "noise-should-never-fire";
+        };
+        noise-should-never-fire = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
+
+        # ── fallback is opt-in: same unseal failure, no fallback configured -> unchanged ────
+        page-unseal-no-fallback = mkChannel {
+          providerExe = "${fakeOk}/bin/fake-ok";
+          secretFile = "/nonexistent/nixpush-behavior-proof-secret-2.env";
+        };
+
+        # ── fallback is followed exactly ONE hop, never chained ────────────────────────────
+        chain-a = mkChannel {
+          providerExe = "${fakeReject}/bin/fake-reject";
+          fallback = "chain-b";
+        };
+        chain-b = mkChannel {
+          providerExe = "${fakeReject}/bin/fake-reject";
+          fallback = "chain-c";
+        };
+        chain-c = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
       };
-      noise-unseal = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
-
-      # ── fallback: hard rejection (provider genuinely runs, exits 3) ────────────────────
-      page-hard-reject = mkChannel { providerExe = "${fakeReject}/bin/fake-reject"; fallback = "noise-hard-reject"; };
-      noise-hard-reject = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
-
-      # ── fallback must NEVER fire on a merely transient failure ─────────────────────────
-      page-transient-nofallback = mkChannel { providerExe = "${fakeTransient}/bin/fake-transient"; fallback = "noise-should-never-fire"; };
-      noise-should-never-fire = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
-
-      # ── fallback is opt-in: same unseal failure, no fallback configured -> unchanged ────
-      page-unseal-no-fallback = mkChannel {
-        providerExe = "${fakeOk}/bin/fake-ok";
-        secretFile = "/nonexistent/nixpush-behavior-proof-secret-2.env";
-      };
-
-      # ── fallback is followed exactly ONE hop, never chained ────────────────────────────
-      chain-a = mkChannel { providerExe = "${fakeReject}/bin/fake-reject"; fallback = "chain-b"; };
-      chain-b = mkChannel { providerExe = "${fakeReject}/bin/fake-reject"; fallback = "chain-c"; };
-      chain-c = mkChannel { providerExe = "${fakeOk}/bin/fake-ok"; };
-    };
-  });
+    }
+  );
 in
 pkgs.runCommand "nixpush-behavior-proof"
-{
-  nativeBuildInputs = [ pkgs.coreutils pkgs.bash pkgs.jq pkgs.gnugrep pkgs.findutils ];
-}
+  {
+    nativeBuildInputs = [
+      pkgs.coreutils
+      pkgs.bash
+      pkgs.jq
+      pkgs.gnugrep
+      pkgs.findutils
+    ];
+  }
   ''
     set -euo pipefail
     export NIXPUSH_CHANNELS_FILE=${channelsJson}

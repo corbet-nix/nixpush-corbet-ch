@@ -5,11 +5,19 @@
 # header-based publish API. One HTTP request per invocation, no internal
 # retry loop -- see CONTRIBUTING.md for why that's the provider contract,
 # not a shortcut taken here.
-{ lib, writeShellApplication, curl, jq }:
+{
+  lib,
+  writeShellApplication,
+  curl,
+  jq,
+}:
 
 writeShellApplication {
   name = "nixpush-provider-ntfy";
-  runtimeInputs = [ curl jq ];
+  runtimeInputs = [
+    curl
+    jq
+  ];
   text = ''
     # nixpush-provider-ntfy -- see CONTRIBUTING.md "Writing a nixpush
     # provider" for the full contract this implements.
