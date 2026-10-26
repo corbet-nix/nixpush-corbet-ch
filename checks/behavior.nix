@@ -136,6 +136,10 @@ let
           providerExe = "${fakeRecovers}/bin/fake-recovers";
           durable = true;
         };
+        queue-transient = mkChannel {
+          providerExe = "${fakeTransient}/bin/fake-transient";
+          durable = true;
+        };
         queue-poison = mkChannel {
           providerExe = "${fakePoisonAware}/bin/fake-poison-aware";
           durable = true;
@@ -335,6 +339,19 @@ pkgs.runCommand "nixpush-behavior-proof"
     { [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; } || fail "a transient primary failure must be relayed as-is (neither 0 nor 3), got $code"
     [ "$(logcount)" -eq 1 ] || fail "a transient failure must NEVER engage the fallback -- expected exactly one (the primary's own) invocation, got $(logcount)"
     lastlines 1 | grep -qx "transient-test" || fail "expected only the primary's own provider to have been invoked"
+
+    # ═══ flush --transient-ok: a down provider leaves the spool alone and the scheduled flush green ═══
+    rm -rf "$NIXPUSH_SPOOL_DIR/queue-transient"
+    ${nixpushCmd} send --channel queue-transient "stays-queued"
+    code=0
+    ${nixpushCmd} flush --channel queue-transient >/dev/null 2>&1 || code=$?
+    [ "$code" -ne 0 ] || fail "a plain flush must still report a transient failure with a nonzero exit"
+    code=0
+    ${nixpushCmd} flush --channel queue-transient --transient-ok >/dev/null 2>&1 || code=$?
+    [ "$code" -eq 0 ] || fail "flush --transient-ok must exit 0 on a transient failure, got $code"
+    entries=$(find "$NIXPUSH_SPOOL_DIR/queue-transient" -maxdepth 1 -type f -name '[0-9]*.json' | wc -l)
+    [ "$entries" -eq 1 ] || fail "the message must stay spooled after a transient failure, found $entries"
+    echo "flush --transient-ok: transient failure keeps the message, exit 0 PASSED"
 
     echo "fallback: a transient primary failure is never treated as a fallback trigger PASSED"
 

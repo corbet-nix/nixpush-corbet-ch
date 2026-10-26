@@ -424,7 +424,7 @@ in
       unitConfig.StartLimitIntervalSec = 0;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${cfg.package}/bin/nixpush flush";
+        ExecStart = "${cfg.package}/bin/nixpush flush --transient-ok";
       };
     };
 

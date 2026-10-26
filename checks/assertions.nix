@@ -115,6 +115,7 @@ in
       && timer.Persistent
       && lib.any (lib.hasSuffix "/a") (lib.toList path.PathChanged)
       && path.Unit == "nixpush-flush.service"
+      && lib.hasInfix "flush --transient-ok" cfg.services.nixpush-flush.serviceConfig.ExecStart
     )
     "expected a durable channel to have a flush trigger that survives a restart: a timer with OnActiveSec + OnUnitActiveSec + Persistent, and a path unit watching the spool directory of every durable channel"
   )

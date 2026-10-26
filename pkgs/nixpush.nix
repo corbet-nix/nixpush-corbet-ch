@@ -59,7 +59,7 @@ writeShellApplication {
 
            nixpush doctor [--channel NAME]
 
-           nixpush flush [--channel NAME] [--json]
+           nixpush flush [--channel NAME] [--json] [--transient-ok]
 
     Exit codes for `send` mirror the provider contract exactly:
       0  delivered -- or, on a `durable` channel, durably QUEUED for later delivery
@@ -478,11 +478,14 @@ writeShellApplication {
     # tool for catching that class of mistake before it ever reaches a scheduled flush; see
     # CONTRIBUTING.md's own recommendation to wire it into `ExecStartPre=`/CI.
     cmd_flush() {
-      local channel_opt="" json_output=false
+      local channel_opt="" json_output=false transient_ok=false
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --channel) need_arg --channel "$#"; channel_opt="$2"; shift 2 ;;
           --json)    json_output=true; shift ;;
+          # For the scheduled flush: a transient delivery failure (network, timeout, 429/5xx) leaves the
+          # message spooled and is NOT an error of this run (exit 0, one log line); the next tick retries.
+          --transient-ok) transient_ok=true; shift ;;
           -h|--help) usage; exit 0 ;;
           *)         die 2 "unknown argument: $1 (see: nixpush flush --help)" ;;
         esac
@@ -537,7 +540,7 @@ writeShellApplication {
               ;;
             *)
               echo "nixpush flush: channel \"$name\": message $idx/$total hit a transient failure -- stopping this channel's flush here, will retry from here next run" >&2
-              overall=1
+              [ "$transient_ok" = true ] || overall=1
               break
               ;;
           esac

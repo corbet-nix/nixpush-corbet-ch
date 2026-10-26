@@ -138,6 +138,9 @@ writeShellApplication {
     exit_code=1
     case "$code" in
       2??) status="delivered"; exit_code=0 ;;
+      # 408 (request timeout) and 429 (rate limit) are the server asking for a later retry, not a verdict on the message:
+      # transient, so a durable channel keeps the message instead of poisoning it
+      408|429) status="error"; exit_code=1 ;;
       4??) status="rejected"; exit_code=3 ;;
       *)   status="error"; exit_code=1 ;;
     esac
