@@ -101,6 +101,24 @@ in
     "expected the nixpush-flush service+timer pair to be rendered once any channel sets durable = true"
   )
 
+  (check "checks/durable-channel-flush-trigger-is-armed-after-a-restart"
+    (
+      let
+        cfg = (evalNixpush [ { nixpush.channels.a.durable = true; } ]).systemd;
+        timer = cfg.timers.nixpush-flush.timerConfig;
+        path = cfg.paths.nixpush-flush.pathConfig;
+      in
+      # OnActiveSec re-arms a timer that was restarted after boot (OnUnitActiveSec alone never fires then) and
+      # the path unit flushes as soon as the channel's spool changes: neither may be missing.
+      timer ? OnActiveSec
+      && timer ? OnUnitActiveSec
+      && timer.Persistent
+      && lib.any (lib.hasSuffix "/a") (lib.toList path.PathChanged)
+      && path.Unit == "nixpush-flush.service"
+    )
+    "expected a durable channel to have a flush trigger that survives a restart: a timer with OnActiveSec + OnUnitActiveSec + Persistent, and a path unit watching the spool directory of every durable channel"
+  )
+
   (check "checks/no-durable-channel-renders-no-flush-service-or-timer"
     (
       let
