@@ -31,6 +31,7 @@ The flake supports `x86_64-linux` and `aarch64-linux`.
 | `nixosModules.default` | Imports `core` and `ntfy-provider` together. |
 | `packages.<system>.nixpush` | The core CLI (`send`, `channels`, `doctor`, `flush`). |
 | `packages.<system>.nixpush-provider-ntfy` | The first-party ntfy provider executable. |
+| `packages.x86_64-linux.ntfy-release-bin` | The official ntfy release binary (server and client, statically linked), pinned by hash; for a host that has no Nix. |
 | `packages.<system>.default` | Same derivation as `packages.<system>.nixpush`. |
 | `lib` | `lib/default.nix`; contains `mkSendCommand`, which builds a shell command string for a send. |
 | `checks.<system>.eval-tests`, `.modules-evaluate`, `.behavior-proof` | Test outputs, described under [Checks and tests](#checks-and-tests). |

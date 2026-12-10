@@ -46,6 +46,11 @@
           nixpush-provider-ntfy = pkgs.callPackage ./pkgs/nixpush-provider-ntfy.nix { };
           default = self.packages.${system}.nixpush;
         }
+        # The official ntfy release binary: the release is built for linux amd64 only, so no other
+        # system exports it.
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          ntfy-release-bin = pkgs.callPackage ./pkgs/ntfy-release-bin.nix { };
+        }
       );
 
       checks = forAllSystems (
