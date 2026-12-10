@@ -453,7 +453,7 @@ in
         # A timer that is (re)started after boot -- every activation that touches it, e.g. a
         # `switch-to-configuration` -- has already passed OnBootSec, and OnUnitActiveSec counts
         # from the last run of the UNIT, which never happened: such a timer sits "active
-        # (elapsed)" for ever and nothing is flushed (seen 2026-10-25/26, ~250 pages queued).
+        # (elapsed)" for ever and nothing is flushed (pages pile up in the spool).
         # OnActiveSec counts from the activation of the timer itself, so it always re-arms.
         OnActiveSec = cfg.flushInterval;
         OnUnitActiveSec = cfg.flushInterval;
