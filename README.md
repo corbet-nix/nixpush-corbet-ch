@@ -29,6 +29,9 @@ The flake supports `x86_64-linux` and `aarch64-linux`.
 | `nixosModules.core` | `modules/default.nix`: the `nixpush.*` option schema, assertions, and the `channels.json` render. Registers no provider. |
 | `nixosModules.ntfy-provider` | `modules/providers/ntfy.nix`: the `nixpush.ntfy.*` options and registration of the first-party ntfy provider. |
 | `nixosModules.default` | Imports `core` and `ntfy-provider` together. |
+| `systemManagerModules.core` | `modules/system-manager/core.nix`: the `nixpush.*` option schema, assertions, and the `channels.json` render, with system-manager host wiring. Registers no provider. |
+| `systemManagerModules.ntfy-provider` | `modules/providers/ntfy.nix`: the `nixpush.ntfy.*` options and registration of the first-party ntfy provider. |
+| `systemManagerModules.default` | Imports `core` and `ntfy-provider` together (system-manager analogue of `nixosModules.default`). |
 | `packages.<system>.nixpush` | The core CLI (`send`, `channels`, `doctor`, `flush`). |
 | `packages.<system>.nixpush-provider-ntfy` | The first-party ntfy provider executable. |
 | `packages.x86_64-linux.ntfy-release-bin` | The official ntfy release binary (server and client, statically linked), pinned by hash; for a host that has no Nix. |

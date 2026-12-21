@@ -36,6 +36,27 @@
         ];
       };
 
+      # Core: the `channels`/`providers` option schema + the
+      # /etc/nixpush/channels.json render, with system-manager host
+      # wiring. No provider registered.
+      systemManagerModules.core = import ./modules/system-manager/core.nix;
+
+      # First-party ntfy provider for system-manager: registers itself
+      # into `nixpush.providers.ntfy` and supplies per-channel
+      # defaults (serverUrl/topic/tokenFile). Needs
+      # `systemManagerModules.core` imported too (or via
+      # `systemManagerModules.default` below, which bundles both).
+      systemManagerModules.ntfy-provider = import ./modules/providers/ntfy.nix;
+
+      # core + first-party ntfy provider, bundled -- the
+      # system-manager analogue of `nixosModules.default` above.
+      systemManagerModules.default = {
+        imports = [
+          self.systemManagerModules.core
+          self.systemManagerModules.ntfy-provider
+        ];
+      };
+
       packages = forAllSystems (
         system:
         let
@@ -61,6 +82,8 @@
           nixpushCoreModule = self.nixosModules.core;
           nixpushNtfyModule = self.nixosModules.ntfy-provider;
           nixpushDefaultModule = self.nixosModules.default;
+          nixpushSystemManagerCoreModule = self.systemManagerModules.core;
+          nixpushSystemManagerDefaultModule = self.systemManagerModules.default;
         }
       );
 

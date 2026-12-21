@@ -27,6 +27,8 @@
   nixpushCoreModule,
   nixpushNtfyModule,
   nixpushDefaultModule,
+  nixpushSystemManagerCoreModule,
+  nixpushSystemManagerDefaultModule,
 }:
 
 let
@@ -46,7 +48,18 @@ let
     ntfy = (import ../lib/default.nix { inherit lib; }).ntfy;
   };
 
-  results = assertionResults ++ ntfyResults;
+  systemManagerResults = import ./system-manager.nix {
+    inherit
+      lib
+      nixpkgs
+      system
+      nixpushDefaultModule
+      nixpushSystemManagerCoreModule
+      nixpushSystemManagerDefaultModule
+      ;
+  };
+
+  results = assertionResults ++ ntfyResults ++ systemManagerResults;
 
   failed = builtins.filter (r: !r.ok) results;
   report = lib.concatMapStringsSep "\n" (r: "  - ${r.name}: ${r.detail}") failed;
