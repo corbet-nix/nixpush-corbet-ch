@@ -10,6 +10,7 @@
 # imported (see modules/default.nix).
 { lib }:
 {
+  ntfy = import ./ntfy.nix { inherit lib; };
   # mkSendCommand { channel = "alerts"; priority = "urgent"; } ->
   #   "nixpush send --channel 'alerts' --priority 'urgent' "
   #

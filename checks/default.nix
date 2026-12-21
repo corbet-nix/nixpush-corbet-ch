@@ -41,7 +41,12 @@ let
       ;
   };
 
-  results = assertionResults;
+  ntfyResults = import ./ntfy.nix {
+    inherit lib;
+    ntfy = (import ../lib/default.nix { inherit lib; }).ntfy;
+  };
+
+  results = assertionResults ++ ntfyResults;
 
   failed = builtins.filter (r: !r.ok) results;
   report = lib.concatMapStringsSep "\n" (r: "  - ${r.name}: ${r.detail}") failed;
