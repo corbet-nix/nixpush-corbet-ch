@@ -46,7 +46,7 @@ The flake supports `x86_64-linux` and `aarch64-linux`.
 # flake.nix (consumer side)
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  inputs.nixpush.url = "github:example-org/nixpush";
+  inputs.nixpush.url = "git+https://git.corbet.ch/corbet-nix/nixpush-corbet-ch.git";
 
   outputs = { self, nixpkgs, nixpush }: {
     nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
