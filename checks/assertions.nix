@@ -58,7 +58,7 @@ let
 
   buildFails =
     extraModules:
-    !(builtins.tryEval (builtins.seq (evalNixpush extraModules).system.build.toplevel true)).success;
+    !(builtins.tryEval (builtins.seq (evalNixpush extraModules).system.build.toplevel.drvPath true)).success;
 
   check = name: ok: detail: { inherit name ok detail; };
 in

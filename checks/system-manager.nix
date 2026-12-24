@@ -164,7 +164,7 @@ in
           nixpushSystemManagerCoreModule
           bad
         ];
-        forced = builtins.tryEval badCfg.system.build.toplevel;
+        forced = builtins.tryEval badCfg.system.build.toplevel.drvPath;
       in
       !forced.success
     )
